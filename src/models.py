@@ -9,56 +9,56 @@ class MetricType(str, Enum):
     DISK = "disk"
     NETWORK = "network"
 
-class RawMetrics(BaseModel):
+class RawMetric(BaseModel):
     host: str
     metric_type: MetricType
     values: Dict[str, Any]
     tags: Dict[str, Any] = Field(default_factory=dict)
 
-class RowMetricsInput(BaseModel):
-    collections_timestamp: str
+class RawMetricInput(BaseModel):
+    collection_timestamp: str
     source: str
-    raw_metrics: List[RawMetrics]
+    raw_metrics: List[RawMetric]
 
 class HostMapping(BaseModel):
     host_mapping: Dict[str, str]
 
-class Errors(BaseModel):
+class Error(BaseModel):
     host: Optional[str] = None
     metric_type: Optional[str] = None
     field: Optional[str] = None
     raw_value: Optional[Any] = None
     reason: str
 
-class Alerts(BaseModel):
+class Alert(BaseModel):
     aduno_id: str
     type: str
     severity: str
     message: str
     threshold: float
 
-class Metrics(BaseModel):
+class Metric(BaseModel):
     aduno_id: str
     hostname: str
     type: MetricType
     data: Dict[str, Any]
-    alerts: List[Alerts] = Field(default_factory=list)
+    alerts: List[Alert] = Field(default_factory=list)
     tags: Dict[str, Any] = Field(default_factory=dict)
 
-class SummaryModel(BaseModel):
+class Summary(BaseModel):
     total_raw: int
     processed_ok: int
     errors: int
     alerts_generated: int
     hosts_seen: int
 
-class OutputModel(BaseModel):
+class Output(BaseModel):
     processed_at: str
     source: str
-    metrics: List[Metrics]
-    errors: List[Errors]
-    alerts: List[Alerts]
-    summary: SummaryModel
+    metrics: List[Metric]
+    errors: List[Error]
+    alerts: List[Alert]
+    summary: Summary
 
 
 

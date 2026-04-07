@@ -11,7 +11,7 @@ class MetricType(str, Enum):
 
 class RawMetric(BaseModel):
     host: str
-    metric_type: MetricType
+    metric_type: str
     values: Dict[str, Any]
     tags: Dict[str, Any] = Field(default_factory=dict)
 

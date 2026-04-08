@@ -1,9 +1,22 @@
 from typing import Any
 
 from src.allerts import generate_alerts_for_metric
-from src.models import Summary, Output, RawMetricInput, HostMapping, Error, RawMetric, Metric, MetricType
-from src.utils import generate_unknown_aduno_id, is_numeric_string, parse_numeric, \
-    bytes_to_human_readable
+from src.models import (
+    Summary,
+    Output,
+    RawMetricInput,
+    HostMapping,
+    Error,
+    RawMetric,
+    Metric,
+    MetricType,
+)
+from src.utils import (
+    generate_unknown_aduno_id,
+    is_numeric_string,
+    parse_numeric,
+    bytes_to_human_readable,
+)
 
 
 ALLOWED_METRIC_TYPES = {"cpu", "memory", "temperature", "disk", "network"}
@@ -13,7 +26,13 @@ TEXT_FIELDS_BY_TYPE: dict[str, set[str]] = {
     "network": {"interface"},
 }
 
+
 def validate_metric_entry(raw_metric: RawMetric) -> list[Error]:
+    """
+    Prüft grundlegende Validierungsregeln für eine Metrik:
+    - Hostname darf nicht leer sein
+    - metric_type muss bekannt sein
+    """
     errors: list[Error] = []
 
     if not raw_metric.host.strip():
@@ -36,10 +55,25 @@ def validate_metric_entry(raw_metric: RawMetric) -> list[Error]:
 
     return errors
 
+
 def resolve_aduno_id(hostname: str, mapping_data: HostMapping) -> str:
+    """
+    Gibt die aduno_id für einen Host zurück.
+    Falls kein Mapping existiert, wird eine Fallback-ID generiert.
+    """
     return mapping_data.host_mapping.get(hostname, generate_unknown_aduno_id(hostname))
 
-def normalize_metric_values(raw_metric: RawMetric) -> tuple[dict[str, Any], list[Error]]:
+
+def normalize_metric_values(
+    raw_metric: RawMetric,
+) -> tuple[dict[str, Any], list[Error]]:
+    """
+    Konvertiert numerische String-Werte in int/float.
+
+    - Nicht-numerische Werte werden als Fehler protokolliert
+    - Ungültige Felder werden aus dem Ergebnis entfernt
+    - Byte-Werte erhalten zusätzlich ein menschenlesbares Format
+    """
     normalized: dict[str, Any] = {}
     errors: list[Error] = []
 
@@ -55,7 +89,9 @@ def normalize_metric_values(raw_metric: RawMetric) -> tuple[dict[str, Any], list
             normalized[field_name] = parsed_value
 
             if field_name.endswith("_bytes") or field_name.endswith("_bytes_sec"):
-                normalized[f"{field_name}_human"] = bytes_to_human_readable(parsed_value)
+                normalized[f"{field_name}_human"] = bytes_to_human_readable(
+                    parsed_value
+                )
 
             continue
 
@@ -71,7 +107,19 @@ def normalize_metric_values(raw_metric: RawMetric) -> tuple[dict[str, Any], list
 
     return normalized, errors
 
-def process_metrics_file(metrics_data: RawMetricInput, mapping_data: HostMapping) -> Output:
+
+def process_metrics_file(
+    metrics_data: RawMetricInput, mapping_data: HostMapping
+) -> Output:
+    """
+    Verarbeitet Rohmetriken:
+    - validiert Einträge
+    - normalisiert Werte
+    - weist aduno_id zu
+    - generiert Alerts
+
+    Gibt ein strukturiertes Output-Objekt zurück.
+    """
     errors: list[Error] = []
     metrics = []
     alerts = []
@@ -119,5 +167,3 @@ def process_metrics_file(metrics_data: RawMetricInput, mapping_data: HostMapping
         alerts=alerts,
         summary=summary,
     )
-
-

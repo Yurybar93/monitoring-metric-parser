@@ -1,13 +1,19 @@
 from pathlib import Path
+from typing import Any
 
-from src.models import Summary, Output, RawMetricInput, HostMapping, Error
-from src.utils import load_json, save_json
+from src.models import Summary, Output, RawMetricInput, HostMapping, Error, RawMetric, Metric, MetricType
+from src.utils import load_json, save_json, generate_unknown_aduno_id
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 ALLOWED_METRIC_TYPES = {"cpu", "memory", "temperature", "disk", "network"}
 
-def validate_metric_entry(raw_metric) -> list[Error]:
+TEXT_FIELDS_BY_TYPE: dict[str, set[str]] = {
+    "disk": {"datastore_name"},
+    "network": {"interface"},
+}
+
+def validate_metric_entry(raw_metric: RawMetric) -> list[Error]:
     errors: list[Error] = []
 
     if not raw_metric.host.strip():
@@ -30,6 +36,41 @@ def validate_metric_entry(raw_metric) -> list[Error]:
 
     return errors
 
+def resolve_aduno_id(hostname: str, mapping_data: HostMapping) -> str:
+    return mapping_data.host_mapping.get(hostname, generate_unknown_aduno_id(hostname))
+
+def normalize_metric_values(raw_metric: RawMetric) -> tuple[dict[str, Any], list[Error]]:
+    normalized: dict[str, Any] = {}
+    errors: list[Error] = []
+
+    allowed_text_fields = TEXT_FIELDS_BY_TYPE.get(raw_metric.metric_type, set())
+
+    for field_name, raw_value in raw_metric.values.items():
+        if field_name in allowed_text_fields:
+            normalized[field_name] = raw_value
+            continue
+
+        if isinstance(raw_value, str) and is_numeric_string(raw_value):
+            parsed_value = parse_numeric(raw_value)
+            normalized[field_name] = parsed_value
+
+            if field_name.endswith("_bytes") or field_name.endswith("_bytes_sec"):
+                normalized[f"{field_name}_human"] = bytes_to_human_readable(parsed_value)
+
+            continue
+
+        errors.append(
+            Error(
+                host=raw_metric.host,
+                metric_type=raw_metric.metric_type,
+                field=field_name,
+                raw_value=raw_value,
+                reason="Nicht-numerischer Wert",
+            )
+        )
+
+    return normalized, errors
+
 def process_metrics_file(metrics_data: RawMetricInput, mapping_data: HostMapping) -> Output:
     errors: list[Error] = []
     metrics = []
@@ -44,6 +85,20 @@ def process_metrics_file(metrics_data: RawMetricInput, mapping_data: HostMapping
             continue
 
         hosts_seen.add(raw_metric.host)
+
+        normalized_data, normalization_errors = normalize_metric_values(raw_metric)
+        errors.extend(normalization_errors)
+
+        metric = Metric(
+            aduno_id=resolve_aduno_id(raw_metric.host, mapping_data),
+            hostname=raw_metric.host,
+            type=MetricType(raw_metric.metric_type),
+            data=normalized_data,
+            alerts=[],
+            tags=raw_metric.tags,
+        )
+        metrics.append(metric)
+
     summary = Summary(
         total_raw=len(metrics_data.raw_metrics),
         processed_ok=len(metrics),

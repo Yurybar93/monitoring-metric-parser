@@ -1,12 +1,11 @@
-from pathlib import Path
 from typing import Any
 
 from src.allerts import generate_alerts_for_metric
 from src.models import Summary, Output, RawMetricInput, HostMapping, Error, RawMetric, Metric, MetricType
-from src.utils import load_json, save_json, generate_unknown_aduno_id
+from src.utils import generate_unknown_aduno_id, is_numeric_string, parse_numeric, \
+    bytes_to_human_readable
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
+
 ALLOWED_METRIC_TYPES = {"cpu", "memory", "temperature", "disk", "network"}
 
 TEXT_FIELDS_BY_TYPE: dict[str, set[str]] = {
@@ -122,16 +121,3 @@ def process_metrics_file(metrics_data: RawMetricInput, mapping_data: HostMapping
     )
 
 
-def main() -> None:
-    raw_metrics_dict = load_json(DATA_DIR / "metrics_raw.json")
-    host_mapping_dict = load_json(DATA_DIR / "host_mapping.json")
-
-    metrics_data = RawMetricInput.model_validate(raw_metrics_dict)
-    mapping_data = HostMapping.model_validate(host_mapping_dict)
-
-    result = process_metrics_file(metrics_data, mapping_data)
-
-    save_json(BASE_DIR / "output.json", result.model_dump(mode="json"))
-
-if __name__ == "__main__":
-    main()

@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Any
 
+from src.allerts import generate_alerts_for_metric
 from src.models import Summary, Output, RawMetricInput, HostMapping, Error, RawMetric, Metric, MetricType
 from src.utils import load_json, save_json, generate_unknown_aduno_id
 
@@ -97,6 +98,10 @@ def process_metrics_file(metrics_data: RawMetricInput, mapping_data: HostMapping
             alerts=[],
             tags=raw_metric.tags,
         )
+        metric_alerts = generate_alerts_for_metric(metric)
+        metric.alerts.extend(metric_alerts)
+        alerts.extend(metric_alerts)
+
         metrics.append(metric)
 
     summary = Summary(

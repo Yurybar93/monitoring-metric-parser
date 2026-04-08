@@ -49,7 +49,7 @@ def process_metrics_file(metrics_data: RawMetricInput, mapping_data: HostMapping
         processed_ok=len(metrics),
         errors=len(errors),
         alerts_generated=len(alerts),
-        hosts_seen=len(alerts),
+        hosts_seen=len(hosts_seen),
     )
 
     return Output(
